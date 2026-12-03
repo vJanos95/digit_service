@@ -11,6 +11,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -26,9 +27,13 @@ import hu.nje.digitservice.database.DatabaseProvider;
 public class NewCarFragment extends Fragment {
 
     // Adatbázis összerendelése
+    private static final String ARG_CAR_ID = "car_id";
+
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private AppDatabase db;
+    private SelectedCarViewModel carVm;
+    private long editCarId = -1;
 
     private TextInputLayout layoutManufacturer;
     private TextInputLayout layoutModel;
@@ -39,9 +44,18 @@ public class NewCarFragment extends Fragment {
     private TextInputEditText editModel;
     private TextInputEditText editPlate;
     private TextInputEditText editYear;
+    private View saveButton;
 
     public NewCarFragment() {
         // Required empty public constructor
+    }
+
+    public static NewCarFragment newInstance(long carId) {
+        NewCarFragment fragment = new NewCarFragment();
+        Bundle args = new Bundle();
+        args.putLong(ARG_CAR_ID, carId);
+        fragment.setArguments(args);
+        return fragment;
     }
 
     @Override
@@ -55,6 +69,8 @@ public class NewCarFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         db = DatabaseProvider.getDatabase(requireContext());
+        carVm = new ViewModelProvider(requireActivity())
+                .get(SelectedCarViewModel.class);
 
         layoutManufacturer = view.findViewById(R.id.layoutManufacturer);
         layoutModel = view.findViewById(R.id.layoutModel);
@@ -65,9 +81,43 @@ public class NewCarFragment extends Fragment {
         editModel = view.findViewById(R.id.editModel);
         editPlate = view.findViewById(R.id.editPlate);
         editYear = view.findViewById(R.id.editYear);
+        saveButton = view.findViewById(R.id.buttonSave);
 
-        view.findViewById(R.id.buttonSave).setOnClickListener(v -> saveCar());
+        saveButton.setOnClickListener(v -> saveCar());
         view.findViewById(R.id.buttonCancel).setOnClickListener(v -> closeFragment());
+
+        Bundle args = getArguments();
+        if (args != null && args.containsKey(ARG_CAR_ID)) {
+            editCarId = args.getLong(ARG_CAR_ID, -1);
+            saveButton.setEnabled(false);
+            saveButton.setOnClickListener(v -> saveCar());
+            ((com.google.android.material.button.MaterialButton) saveButton)
+                    .setText("Módosítás mentése");
+            loadCarForEdit();
+        }
+    }
+
+    private void loadCarForEdit() {
+        executor.execute(() -> {
+            Car car = db.carDao().getCarById(editCarId);
+
+            runOnUi(() -> {
+                if (car == null) {
+                    Toast.makeText(requireContext(),
+                            "A kiválasztott autó már nem található.",
+                            Toast.LENGTH_LONG).show();
+                    closeFragment();
+                    return;
+                }
+
+                editManufacturer.setText(car.getManufacturer());
+                editModel.setText(car.getModel());
+                editPlate.setText(car.getLicensePlate());
+                editYear.setText(String.valueOf(car.getProductionYear()));
+                carVm.select(car);
+                saveButton.setEnabled(true);
+            });
+        });
     }
 
     @Override
@@ -86,21 +136,44 @@ public class NewCarFragment extends Fragment {
             return;
         }
 
-        final Car car = new Car(manufacturer, model, plate, Integer.parseInt(yearText));
+        Car car = new Car(
+                manufacturer,
+                model,
+                plate,
+                Integer.parseInt(yearText)
+        );
 
-        // Mentés után visszatérés,állapot visszaküldés
+        boolean editing = editCarId != -1;
+        if (editing) {
+            car.setId(editCarId);
+        }
+
+        saveButton.setEnabled(false);
+
         executor.execute(() -> {
             try {
-                db.carDao().insert(car);
+                if (editing) {
+                    db.carDao().update(car);
+                } else {
+                    long newId = db.carDao().insert(car);
+                    car.setId(newId);
+                }
+
+                // Mentés után visszatérés,állapot visszaküldés
                 runOnUi(() -> {
-                    Toast.makeText(requireContext(), "Autó mentve",
+                    carVm.select(car);
+                    Toast.makeText(requireContext(),
+                            editing ? "Autó adatai módosítva" : "Autó mentve",
                             Toast.LENGTH_SHORT).show();
                     closeFragment();
                 });
             } catch (Exception e) {
-                runOnUi(() -> Toast.makeText(requireContext(),
-                        "Nem sikerült menteni az autót",
-                        Toast.LENGTH_LONG).show());
+                runOnUi(() -> {
+                    saveButton.setEnabled(true);
+                    Toast.makeText(requireContext(),
+                            "Nem sikerült menteni az autót",
+                            Toast.LENGTH_LONG).show();
+                });
             }
         });
     }
@@ -113,7 +186,7 @@ public class NewCarFragment extends Fragment {
         layoutPlate.setError(null);
         layoutYear.setError(null);
 
-//HIBAKEZELÉSEK
+        //HIBAKEZELÉSEK
         if (TextUtils.isEmpty(manufacturer)) {
             layoutManufacturer.setError("A gyártó megadása kötelező");
             valid = false;
@@ -134,8 +207,13 @@ public class NewCarFragment extends Fragment {
             layoutYear.setError("Az évjárat megadása kötelező");
             valid = false;
         } else {
-            int year = Integer.parseInt(yearText);
-            if (year < 1900 || year > currentYear + 1) {
+            try {
+                int year = Integer.parseInt(yearText);
+                if (year < 1900 || year > currentYear + 1) {
+                    layoutYear.setError("Érvénytelen évjárat");
+                    valid = false;
+                }
+            } catch (NumberFormatException e) {
                 layoutYear.setError("Érvénytelen évjárat");
                 valid = false;
             }
@@ -145,7 +223,9 @@ public class NewCarFragment extends Fragment {
     }
 
     private String getText(TextInputEditText editText) {
-        return editText.getText() == null ? "" : editText.getText().toString().trim();
+        return editText.getText() == null
+                ? ""
+                : editText.getText().toString().trim();
     }
 
     private void closeFragment() {

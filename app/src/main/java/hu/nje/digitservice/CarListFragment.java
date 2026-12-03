@@ -1,6 +1,7 @@
 package hu.nje.digitservice;
 
 import android.app.Activity;
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -77,6 +79,7 @@ public class CarListFragment extends Fragment {
 
         carAdapter = new CarAdapter(this::showCar);
         serviceAdapter = new ServiceAdapter();
+        serviceAdapter.setOnServiceDeleteClickListener(this::confirmDeleteServiceEntry);
         carRecycler.setAdapter(carAdapter);
         serviceRecycler.setAdapter(serviceAdapter);
     }
@@ -201,6 +204,53 @@ public class CarListFragment extends Fragment {
         });
     }
 
+    private void confirmDeleteServiceEntry(ServiceEntry entry) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Szervizbejegyzés törlése")
+                .setMessage("Biztosan törlöd ezt a bejegyzést?\n\n"
+                        + entry.getEntryName() + " ("
+                        + entry.getMileage() + " km)")
+                .setNegativeButton("Mégse", null)
+                .setPositiveButton("Törlés", (dialog, which) ->
+                        deleteServiceEntry(entry))
+                .show();
+    }
+
+    private void deleteServiceEntry(ServiceEntry entry) {
+        Context appContext = requireContext().getApplicationContext();
+
+        executor.execute(() -> {
+            try {
+                List<ServiceImage> images = db.serviceImageDao()
+                        .getServiceImagesByServiceId(entry.getId());
+
+                db.serviceEntryDao().delete(entry);
+
+                File imageDirectory = new File(
+                        appContext.getFilesDir(), "service_images");
+
+                for (ServiceImage image : images) {
+                    File imageFile = new File(
+                            imageDirectory, image.getFileName());
+                    if (imageFile.exists()) {
+                        imageFile.delete();
+                    }
+                }
+
+                runOnUi(() -> {
+                    Toast.makeText(requireContext(),
+                            "Szervizbejegyzés törölve",
+                            Toast.LENGTH_SHORT).show();
+                    loadCars();
+                });
+            } catch (Exception e) {
+                runOnUi(() -> Toast.makeText(requireContext(),
+                        "Nem sikerült törölni a bejegyzést",
+                        Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
     // A MainActivity hívja a Beállítások felugró menüjéből
     public void confirmDeleteSelectedCar() {
         Car selected = null;
@@ -233,9 +283,38 @@ public class CarListFragment extends Fragment {
 
     // Törlés háttérszálon, utána a lista újratöltése
     private void deleteCar(Car car) {
+        Context appContext = requireContext().getApplicationContext();
+
         executor.execute(() -> {
+            List<File> imageFiles = new ArrayList<>();
+            File imageDirectory = new File(
+                    appContext.getFilesDir(), "service_images");
+
+            List<ServiceEntry> entries = db.serviceEntryDao()
+                    .getServiceEntriesByCarId(car.getId());
+
+            for (ServiceEntry entry : entries) {
+                List<ServiceImage> images = db.serviceImageDao()
+                        .getServiceImagesByServiceId(entry.getId());
+
+                for (ServiceImage image : images) {
+                    imageFiles.add(new File(
+                            imageDirectory, image.getFileName()));
+                }
+            }
+
             db.carDao().delete(car);
-            runOnUi(this::loadCars);
+
+            for (File imageFile : imageFiles) {
+                if (imageFile.exists()) {
+                    imageFile.delete();
+                }
+            }
+
+            runOnUi(() -> {
+                carVm.select(null);
+                loadCars();
+            });
         });
     }
 

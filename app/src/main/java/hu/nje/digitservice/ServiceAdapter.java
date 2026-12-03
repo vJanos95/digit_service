@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -28,6 +29,16 @@ import hu.nje.digitservice.database.ServiceEntry;
 import hu.nje.digitservice.database.ServiceImage;
 
 public class ServiceAdapter extends RecyclerView.Adapter<ServiceAdapter.ServiceViewHolder> {
+
+    public interface OnServiceDeleteClickListener {
+        void onDeleteClick(ServiceEntry entry);
+    }
+
+    private OnServiceDeleteClickListener deleteListener;
+
+    public void setOnServiceDeleteClickListener(OnServiceDeleteClickListener listener) {
+        deleteListener = listener;
+    }
 
     private final List<ServiceEntry> entries = new ArrayList<>();
 
@@ -75,6 +86,12 @@ public class ServiceAdapter extends RecyclerView.Adapter<ServiceAdapter.ServiceV
         holder.cost.setText(
                 String.format(Locale.getDefault(), "%,d Ft", entry.getCost())
         );
+
+        holder.deleteButton.setOnClickListener(v -> {
+            if (deleteListener != null) {
+                deleteListener.onDeleteClick(entry);
+            }
+        });
 
         Context context = holder.itemView.getContext();
 
@@ -223,6 +240,7 @@ public class ServiceAdapter extends RecyclerView.Adapter<ServiceAdapter.ServiceV
         final TextView name;
         final TextView dateKm;
         final TextView cost;
+        final TextView deleteButton;
 
         final HorizontalScrollView imagesScroll;
         final LinearLayout imagesContainer;
@@ -233,6 +251,7 @@ public class ServiceAdapter extends RecyclerView.Adapter<ServiceAdapter.ServiceV
             name = itemView.findViewById(R.id.service_name);
             dateKm = itemView.findViewById(R.id.service_date_km);
             cost = itemView.findViewById(R.id.service_cost);
+            deleteButton = itemView.findViewById(R.id.service_delete);
 
             imagesScroll = itemView.findViewById(
                     R.id.service_images_scroll

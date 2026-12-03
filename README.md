@@ -12,10 +12,7 @@
 
 - **Vehicle Service Book (History):**
   - Dedicated history page for each vehicle.
-  - Timeline of performed service records sorted by date and mileage.
-  - Categorized maintenance tags (*Oil Change, Brakes, Suspension, Timing Belt, Drive Belt, Wheel Bearings, etc.*).
-  - Detailed descriptions of work performed and spare parts used.
-  - Total repair cost tracking.
+  - Timeline of performed service records sorted by mileage.
 
 - **Receipt / Invoice Attachment:**
   - Capture or attach receipt photos via Camera or Device Gallery for any service entry.
@@ -23,10 +20,10 @@
 
 - **Add New Service Record:**
   - Fast, form-based data entry with automatic vehicle context.
-  - Input fields for Date, Mileage, Categories, Description, Parts List, Cost, and Image attachment.
+  - Input fields for Mileage, Description, Cost, and Image attachment.
 
 - **Multi-Vehicle Management:**
-  - Add, edit, or remove multiple cars or motorcycles.
+  - Add, edit, or remove cars or motorcycles.
 
 ---
 
@@ -46,7 +43,7 @@ The application follows a **Single-Activity Architecture** with a **Fragment-bas
 │                   │
 │                   ▼
 │             [ Add Service Entry (AddServiceFragment) ]
-│             (Form: Date, Mileage, Description, Invoice Photo, Cost)
+│             (Form: Mileage, Description, Invoice Photo, Cost)
 │
 └──► Click "+ Add Vehicle"
 │
@@ -57,7 +54,7 @@ The application follows a **Single-Activity Architecture** with a **Fragment-bas
 
 - **Language:** Java
 - **Min SDK:** Android 8.0 (API Level 26)
-- **UI & Layouts:** Material Design 3 Components, XML, ConstraintLayout, RecyclerView, CardView.
+- **UI & Layouts:**  XML, ConstraintLayout, RecyclerView, CardView.
 - **Architecture:** MVVM / Repository Pattern with Android Jetpack.
 - **Navigation:** Jetpack Navigation Component (Single Activity + Fragments).
 - **Database (Local Storage):** Room Persistence Library (SQLite).
@@ -75,14 +72,11 @@ The app uses two primary relational tables via Room DB:
    - `model` (String)
    - `licensePlate` (String)
    - `year` (Integer)
-   - `currentMileage` (Integer)
 
 2. **`service_records`**
    - `id` (Primary Key, Auto)
    - `vehicleId` (Foreign Key -> `vehicles.id`, Cascade Delete)
-   - `dateTimestamp` (Long)
    - `mileageAtService` (Integer)
-   - `category` (String)
    - `description` (String)
    - `cost` (Double)
    - `invoiceImagePath` (String / Local File URI)

@@ -71,6 +71,7 @@ public class MainActivity extends AppCompatActivity {
     private void showManageDialog() {
         String[] options = {
                 "Új autó hozzáadása",
+                "Kiválasztott autó módosítása",
                 "Kiválasztott autó törlése",
                 "Szervizadatok exportálása"
         };
@@ -90,15 +91,42 @@ public class MainActivity extends AppCompatActivity {
                                 .commit();
 
                     } else if (which == 1) {
-                        deleteSelectedCar();
+                        editSelectedCar();
 
                     } else if (which == 2) {
+                        deleteSelectedCar();
+
+                    } else if (which == 3) {
                         exportSelectedCar();
                     }
                 })
                 .setNegativeButton("Bezárás", null)
                 .show();
     }
+    private void editSelectedCar() {
+        SelectedCarViewModel carVm =
+                new ViewModelProvider(this)
+                        .get(SelectedCarViewModel.class);
+
+        Car selectedCar = carVm.getSelectedCar().getValue();
+
+        if (selectedCar == null) {
+            Toast.makeText(this,
+                    "Előbb válassz ki egy autót a Garázsban.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        getSupportFragmentManager()
+                .beginTransaction()
+                .replace(
+                        R.id.fragment_container,
+                        NewCarFragment.newInstance(selectedCar.getId())
+                )
+                .addToBackStack(null)
+                .commit();
+    }
+
     private void exportSelectedCar() {
 
         SelectedCarViewModel carVm =
