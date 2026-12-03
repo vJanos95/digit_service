@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -76,6 +77,10 @@ public class CarListFragment extends Fragment {
         emptyText = view.findViewById(R.id.car_empty);
         RecyclerView carRecycler = view.findViewById(R.id.car_recycler);
         RecyclerView serviceRecycler = view.findViewById(R.id.service_recycler);
+
+        carRecycler.setLayoutManager(
+                new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        );
 
         carAdapter = new CarAdapter(this::showCar);
         serviceAdapter = new ServiceAdapter();
